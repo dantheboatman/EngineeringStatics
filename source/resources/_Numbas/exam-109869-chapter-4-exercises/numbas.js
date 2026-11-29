@@ -2356,8 +2356,10 @@ Numbas.signals.on('localisation initialised', () => {
             var init = Knockout.unwrap(this.answerJSON);
             var value = init.value;
             if(value !== undefined) {
-                this.numRows(value.rows || 0);
-                this.numColumns(value.columns || (value || [[]])[0].length);
+                if(this.allowResize()) {
+                    this.numRows(value.rows || 0);
+                    this.numColumns(value.columns || (value.length ? value : [[]])[0].length);
+                }
                 value = value.map(function(r) {
                     return r.map(function(c) {
                         return vm.parseCells() ? Numbas.math.niceNumber(c, {style: vm.allowedNotationStyles[0]}) || '' : c
@@ -2424,8 +2426,10 @@ Numbas.signals.on('localisation initialised', () => {
                     }
                     if(v.valid) {
                         this.input(v.value);
-                        this.numRows(v.value.rows || v.value.length);
-                        this.numColumns(v.value.columns || (v.value || [[]])[0].length);
+                        if(this.allowResize()) {
+                            this.numRows(v.value.rows || v.value.length);
+                            this.numColumns(v.value.columns || (v.value.length ? v.value : [[]])[0].length);
+                        }
                     }
                 }, this)
             ];
@@ -2516,6 +2520,9 @@ Numbas.signals.on('localisation initialised', () => {
             this.numRows = Knockout.computed({
                 read: _numRows,
                 write: function(v) {
+                    if(!this.allowResize()) {
+                        return;
+                    }
                     v = parseInt(v);
                     var minRows = Knockout.unwrap(this.minRows);
                     var maxRows = Knockout.unwrap(this.maxRows);
@@ -2535,6 +2542,9 @@ Numbas.signals.on('localisation initialised', () => {
             this.numColumns = Knockout.computed({
                 read: _numColumns,
                 write: function(v) {
+                    if(!this.allowResize()) {
+                        return;
+                    }
                     var minColumns = Knockout.unwrap(this.minColumns);
                     var maxColumns = Knockout.unwrap(this.maxColumns);
                     v = minColumns == 0 ? v : Math.max(minColumns, v);
@@ -6587,24 +6597,25 @@ Exam.prototype = /** @lends Numbas.Exam.prototype */ {
             });
         }
         var navigation = tryGet(data, 'navigation');
+        let onleave;
         if(navigation) {
             tryLoad(navigation, ['allowRegen', 'allowSteps', 'showFrontPage', 'showResultsPage', 'preventLeave', 'typeendtoleave', 'startPassword', 'allowAttemptDownload', 'downloadEncryptionKey', 'autoSubmit', 'navigateMode'], settings);
             tryLoad(navigation, ['reverse', 'browse'], settings, ['navigateReverse', 'navigateBrowse']);
-            var onleave = tryGet(navigation, 'onleave');
-            settings.navigationEvents.onleave = ExamEvent.createFromJSON('onleave', onleave);
+            onleave = tryGet(navigation, 'onleave');
         }
+        settings.navigationEvents.onleave = ExamEvent.createFromJSON('onleave', onleave);
+
         var timing = tryGet(data, 'timing');
+        let timeout;
+        let timedwarning;
         if(timing) {
             tryLoad(timing, ['allowPause'], settings);
-            var timeout = tryGet(timing, 'timeout');
-            if(timeout) {
-                settings.timerEvents.timeout = ExamEvent.createFromJSON('timeout', timeout);
-            }
-            var timedwarning = tryGet(timing, 'timedwarning');
-            if(timedwarning) {
-                settings.timerEvents.timedwarning = ExamEvent.createFromJSON('timedwarning', timedwarning);
-            }
+            timeout = tryGet(timing, 'timeout');
+            timedwarning = tryGet(timing, 'timedwarning');
         }
+        settings.timerEvents.timeout = ExamEvent.createFromJSON('timeout', timeout);
+        settings.timerEvents.timedwarning = ExamEvent.createFromJSON('timedwarning', timedwarning);
+
         var feedback = tryGet(data, 'feedback');
         if(feedback) {
             tryLoad(
@@ -35762,9 +35773,16 @@ MatrixEntryPart.prototype = /** @lends Numbas.parts.MatrixEntryPart.prototype */
             this.studentAnswerRows = m.length;
             this.studentAnswerColumns = this.studentAnswerRows > 0 ? m[0].length : 0;
         } else {
-            this.studentAnswerRows = 0;
-            this.studentAnswerColumns = 0;
+            this.studentAnswerRows = this.settings.numRows;
+            this.studentAnswerColumns = this.settings.numColumns;
             this.stagedAnswer = [];
+            for(let i=0; i<this.studentAnswerRows; i++) {
+                let row = [];
+                for(let j=0; j<this.studentAnswerColumns; j++) {
+                    row.push('');
+                }
+                this.stagedAnswer.push(row);
+            }
         }
         this.studentAnswer = this.stagedAnswer;
     },
