@@ -25,12 +25,107 @@ function getPrintout() {
     return document.querySelector('.printout');
 }
 
+// On screen the printout is laid out at the full width of the paper and then
+// scaled down to fit a window narrower than that (see fitPrintoutToWindow()),
+// so the text wraps exactly as it will on the sheet whatever the window.  The
+// scaling is a transform, which leaves the layout alone: offsetHeight and
+// computed styles still report the paper's own pixels.  A bounding rectangle
+// does not -- it reports the box as drawn -- so its numbers cannot be compared
+// with those, nor written back as a length.
+//
+// This is how much the printout is drawn scaled by: 1 at full size and in
+// print.  Read off the printout itself, as drawn width over laid out width, so
+// it holds however the scaling came about.
+function printoutScale() {
+    const printout = getPrintout();
+    if (!printout || !printout.offsetWidth) {
+        return 1;
+    }
+    return printout.getBoundingClientRect().width / printout.offsetWidth || 1;
+}
+
+// The bounding rectangle of an element inside the printout, in the pixels the
+// printout is laid out in rather than those it is drawn in.  Use this in place
+// of getBoundingClientRect() for anything measured against offset heights or
+// lengths from the stylesheet.  The printout scales about its top left corner,
+// so that corner is the fixed point the rectangle is scaled back from.
+function layoutRect(element) {
+    const rect = element.getBoundingClientRect();
+    const scale = printoutScale();
+    if (scale === 1) {
+        return rect;
+    }
+    const origin = getPrintout().getBoundingClientRect();
+    return new DOMRect(
+        origin.left + (rect.left - origin.left) / scale,
+        origin.top + (rect.top - origin.top) / scale,
+        rect.width / scale,
+        rect.height / scale
+    );
+}
+
+// The room kept clear on each side of the sheet in a window too narrow for it,
+// in pixels: enough for the drop shadow the stylesheet gives a page.
+const PRINTOUT_GUTTER = 36;
+
+// Scale the printout to fit the window.  The stylesheet does the scaling, from
+// two custom properties set here on the root element: the scale, and the
+// height the scaled printout no longer fills, which a transform leaves behind
+// as blank space below it.  Never more than 1, so a wide window shows the sheet
+// at its true size.
+function fitPrintoutToWindow() {
+    const printout = getPrintout();
+    if (!printout || !printout.offsetWidth) {
+        return;
+    }
+    const root = document.documentElement;
+    // The width the page is laid out in, which does not change when a reader
+    // zooms in on a phone, where window.innerWidth may.  The stylesheet keeps
+    // room for a scrollbar whether or not one is shown, and the root element's
+    // box leaves that room out, so this does not change with the height the
+    // slack below gives the page.  (root.clientWidth would: it leaves out only
+    // a scrollbar that is shown.)
+    const available = root.getBoundingClientRect().width - 2 * PRINTOUT_GUTTER;
+    const scale = Math.max(0.1, Math.min(1, available / printout.offsetWidth));
+    const properties = {
+        '--ptx-printout-scale': String(scale),
+        '--ptx-printout-slack': `${(scale - 1) * printout.offsetHeight}px`,
+    };
+    // Written only when changed, since every write restyles the whole page and
+    // a window being resized calls this on every frame.
+    for (const [name, value] of Object.entries(properties)) {
+        if (root.style.getPropertyValue(name) !== value) {
+            root.style.setProperty(name, value);
+        }
+    }
+}
+
+// Keep the printout fitted as the window is resized, and as the printout
+// itself changes size: a different paper size, pages added or removed.  Only
+// the printout is observed.  Its laid out size is the paper's, which the scale
+// and the slack do not change, so fitting it never sets off another
+// observation; the page around it changes height with every new scale.
+function watchPrintoutFit() {
+    fitPrintoutToWindow();
+    window.addEventListener('resize', fitPrintoutToWindow);
+    if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(fitPrintoutToWindow).observe(getPrintout());
+    }
+}
+
 // Unwrap section.paragraphs containers so their children flow directly
 // into the parent, enabling CSS page breaks between the inner elements.
 function flattenParagraphsSections(printout) {
     const paragraphsSections = printout.querySelectorAll('section.paragraphs');
     paragraphsSections.forEach(section => {
         const parent = section.parentNode;
+        // The wrapper is about to go, so the heading keeps a record of what it
+        // titled.  The print stylesheet sizes it by this class, since its
+        // level (h3, h4, ...) follows the printout's depth in the document.
+        const heading = section.querySelector(':scope > .heading');
+        if (heading) {
+            heading.classList.add('paragraphs-heading');
+        }
         // Move all children out of the section wrapper and into the parent
         while (section.firstChild) {
             parent.insertBefore(section.firstChild, section);
@@ -74,7 +169,7 @@ async function withIframesDetached(fn) {
     const parked = [];
     if (printout) {
         printout.querySelectorAll('iframe').forEach(iframe => {
-            const rect = iframe.getBoundingClientRect();
+            const rect = layoutRect(iframe);
             const placeholder = document.createElement('div');
             placeholder.className = 'iframe-placeholder';
             placeholder.style.width = rect.width + 'px';
@@ -686,14 +781,12 @@ function measureRows(printout, rows, margins) {
         // Keeping it in blockList with height 0 costs nothing towards
         // findPageBreaks()'s page-height budget -- it just rides along onto
         // whichever page its neighbors land on, ready to be revealed in place.
-        // Tested against the row's own rendered box rather than blockHeight,
-        // which adds the margins on: an autopermalink has no box at all
-        // (offsetHeight 0) but does carry vertical margin, so measured the
-        // margin-inclusive way it looks like a ~22px row and survives this
-        // filter -- defeating the "remove autopermalinks" intent above. It
-        // then goes on to claim a page of its own whenever its neighbour is a
-        // block too tall to share with (findPageBreaks() gives such a block a
-        // page to itself), and the reader gets a completely blank sheet.
+        // Tested against the row's own box, which carries no margins, so a
+        // row with nothing in it, such as an autopermalink, is dropped
+        // whatever margins the stylesheet gives it.  Kept, such a row would
+        // claim a page of its own whenever its neighbour is a block too tall
+        // to share with (findPageBreaks() gives such a block a page to
+        // itself), and the reader would get a completely blank sheet.
         if (row.offsetHeight === 0 && !row.classList.contains('hidden')) {
             console.log("Skipping row with zero height:", row);
             continue;
@@ -828,7 +921,7 @@ function getPageContentBottom(page) {
     // area still fits within the page's outer box, but real printing
     // respects the margin strictly and will push it to the next page.
     // So overflow must be measured against the content area, not the raw box.
-    const pRect = page.getBoundingClientRect();
+    const pRect = layoutRect(page);
     const paddingBottom = parseFloat(getComputedStyle(page).paddingBottom) || 0;
     return pRect.bottom - paddingBottom;
 }
@@ -837,7 +930,7 @@ function pageOverflows() {
     const pages = document.querySelectorAll('.onepage');
     for (const page of pages) {
         for (const child of page.children) {
-            const r = child.getBoundingClientRect();
+            const r = layoutRect(child);
             if (r.bottom > getPageContentBottom(page) + 1) {
                 return true;
             }
@@ -881,8 +974,8 @@ function pageOverflows() {
 // today -- every recompute is chained ahead of the first reveal, so nothing is
 // ever suppressed while one runs -- but that is an accident of ordering, not
 // an invariant.  `.hidden` also measures 0 in getElemWorkspaceHeight(), which
-// reads offsetHeight, so pagination correctly stops reserving room for writing
-// space the reader cannot see.
+// reads the height of its box, so pagination correctly stops reserving room
+// for writing space the reader cannot see.
 function hideWidowedWorkspaces() {
     const printout = getPrintout();
     if (!printout) return;
@@ -1018,7 +1111,7 @@ function addSpilloverPages(margins) {
 
     let overflowStartIndex = -1;
     for (let j = 0; j < contentChildren.length; j++) {
-      const r = contentChildren[j].getBoundingClientRect();
+      const r = layoutRect(contentChildren[j]);
       if (r.bottom > contentBottom + 1) {
         overflowStartIndex = j;
         break;
@@ -1819,6 +1912,17 @@ function addHeadersAndFootersToPrintout() {
 }
 
 
+// How much taller to make the writing space of a sheet, in all, given the
+// `room` the sheet has to spare with its writing space as authored.  Negative
+// for writing space to be made shorter, as `room` is for a sheet that is over.
+// Always a pixel less than the room there is, so a sheet is filled to a pixel
+// short of its height: a browser that rounds a height a fraction of a pixel
+// differently then still fits the sheet, where a sheet filled exactly would
+// print an extra, nearly blank one.
+function workspaceChangeFor(room) {
+    return room - 1;
+}
+
 // We look at each page and adjust the heights of the workspaces to fit it nicely into the page.
 // The width and height of the page will now depend on the letter or a4 setting.
 // Returns whether any page only fit by squeezing its writing space below the
@@ -1883,7 +1987,7 @@ function adjustWorkspaceToFitPage({paperSize, margins}) {
                 // itself, the push can only ever close a gap that is really
                 // there, so no error in that accounting can drive the block
                 // off the foot of the sheet.
-                const gap = getPageContentBottom(page) - footnotes.getBoundingClientRect().bottom - 1;
+                const gap = getPageContentBottom(page) - layoutRect(footnotes).bottom - 1;
                 if (gap > 0) {
                     const baseMargin = parseFloat(getComputedStyle(footnotes).marginTop) || 0;
                     footnotes.style.marginTop = (baseMargin + gap) + "px";
@@ -1894,12 +1998,14 @@ function adjustWorkspaceToFitPage({paperSize, margins}) {
             page.style.width = "";
             return;
         }
-        const extraHeight = paperContentHeight - totalContentHeight;
-        console.log("Extra height to distribute across workspaces:", extraHeight, "px.");
+        // The room the sheet has to spare with its writing space as authored
+        const room = paperContentHeight - totalContentHeight;
         // A pixel of slack, so that rounding alone never counts as squeezing
-        if (extraHeight < -1) {
+        if (room < -1) {
             squeezed = true;
         }
+        const extraHeight = workspaceChangeFor(room);
+        console.log("Extra height to distribute across workspaces:", extraHeight, "px.");
         // Stretching is measured against the most writing space any column
         // holds, so the page cannot outgrow the paper; squeezing against what
         // the rows actually give back, so the page does not stay taller than
@@ -1923,7 +2029,10 @@ function adjustWorkspaceToFitPage({paperSize, margins}) {
         // Now adjust each workspace in the page by this factor
         const pageWorkspaces = page.querySelectorAll('.workspace');
         pageWorkspaces.forEach(ws => {
-            const originalHeight = ws.offsetHeight;
+            // Unrounded, as getElementTotalHeight() measures the rows: a sheet
+            // filled to whole-pixel heights can come out a fraction of a
+            // pixel too tall, and print an extra, nearly blank sheet.
+            const originalHeight = layoutRect(ws).height;
             const newHeight = originalHeight * workspaceAdjustmentFactor;
             ws.style.height = newHeight + "px";
         });
@@ -1942,10 +2051,20 @@ function adjustWorkspaceToFitPage({paperSize, margins}) {
 // Helper functions for calculating heights and workspace sizes
 function getElementTotalHeight(elem) {
     // Calculate the total height of the element, including padding, border, and top margin.
+    // An element that generates no box -- display: none on it or on an
+    // ancestor, as for a hidden hint/answer/solution row or a header/footer
+    // band that is switched off -- takes up no room at all.  Its margins still
+    // read as nonzero in getComputedStyle(), though, so without this check
+    // they get counted, and every page they sit on is planned short.
+    if (elem.getClientRects().length === 0) {
+        return 0;
+    }
     const style = getComputedStyle(elem);
     const marginTop = parseFloat(style.marginTop);
     const marginBottom = parseFloat(style.marginBottom);
-    const height = elem.offsetHeight;
+    // Unrounded, since offsetHeight rounds to a whole pixel, and the rows of a
+    // sheet summed that way can fall short of what they really take.
+    const height = layoutRect(elem).height;
     return height + marginTop + marginBottom;
 }
 
@@ -1953,6 +2072,10 @@ function getElemWorkspaceHeight(elem) {
     // Calculate the total height of all workspaces in the element.
     // This is easy for elements stacked vertically, but we must be careful for side-by-side workspaces.  Since we will multiply each workspace by a factor to fit the page, taking the largest workspace height should give us an upper bound for the amount of vertical space that is workspace.
     // Note that this won't work well if we need to reduce the workspace, since there we would want to take the minimum heights.
+    // Unrounded, as every height is that goes into the factor the writing
+    // space of a sheet is scaled by (see adjustWorkspaceToFitPage()): that
+    // factor multiplies the unrounded heights, so a total made of whole
+    // pixels fills the sheet to a little more or less than its height.
     if (elem.classList.contains('sidebyside')) {
         const sbspanels = elem.querySelectorAll('.sbspanel');
         let max = 0;
@@ -1960,7 +2083,7 @@ function getElemWorkspaceHeight(elem) {
             const workspaces = panel.querySelectorAll('.workspace');
             let totalHeight = 0;
             workspaces.forEach(workspace => {
-                const workspaceHeight = workspace.offsetHeight;
+                const workspaceHeight = layoutRect(workspace).height;
                 if (workspaceHeight) {
                     totalHeight += workspaceHeight;
                 }
@@ -1986,7 +2109,7 @@ function getElemWorkspaceHeight(elem) {
     const workspaces = workspaceDivsIn(elem);
     let totalHeight = 0;
     workspaces.forEach(ws => {
-        const workspaceHeight = ws.offsetHeight;
+        const workspaceHeight = layoutRect(ws).height;
         if (workspaceHeight) {
             totalHeight += workspaceHeight;
         }
@@ -2013,9 +2136,9 @@ function getElemSqueezableHeight(elem) {
     const workspaces = [...elem.querySelectorAll('.workspace')];
     if (workspaces.length === 0) return 0;
     const heights = workspaces.map(ws => ws.style.height);
-    const full = elem.offsetHeight;
+    const full = layoutRect(elem).height;
     workspaces.forEach(ws => { ws.style.height = "1px"; });
-    const emptied = elem.offsetHeight;
+    const emptied = layoutRect(elem).height;
     workspaces.forEach((ws, k) => { ws.style.height = heights[k]; });
     return Math.max(0, full - emptied);
 }
@@ -2734,7 +2857,7 @@ function toPixels(value) {
 // an image, a browser reflow after a class toggle, etc).
 function pageLayoutSignature() {
     return [...document.querySelectorAll('.onepage')]
-        .map(page => Math.round(page.getBoundingClientRect().height))
+        .map(page => Math.round(layoutRect(page).height))
         .join(',');
 }
 
@@ -2982,6 +3105,11 @@ window.addEventListener("DOMContentLoaded", async function(event) {
             console.warn("Nothing to preview for printpreview=" + printableSectionID + "; leaving the page as it is.");
             return;
         }
+
+        // Fit the sheet to the window from here on.  Nothing below waits on
+        // this: every measurement is in the printout's own pixels, which the
+        // scaling does not change (see layoutRect()).
+        watchPrintoutFit();
 
         // If the printout has authored pages, there will be at least one .onepage
         // element. That's purely a property of the source HTML, so it's safe to

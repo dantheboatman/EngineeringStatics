@@ -16,15 +16,15 @@ var listeners = function(ggb) {
 
         var latex = [
 
-            `\\begin{aligned} \\vec{A} \\amp= ${val.A} \\amp \\vec{B} \\amp=${val.B}\\\\
+            `\\begin{align*} \\vec{A} \\amp= ${val.A} \\amp \\vec{B} \\amp=${val.B}\\\\
              \\hat{\\vec{A}} \\amp = \\frac{\\vec{A}}{|\\vec{A}|} = ${val.Ahat} \\amp
              \\vec{u}  \\amp = \\proj_{\\vec{A}}\\vec{B} = (\\hat{\\vec{A}} \\cdot \\vec{B}) \\hat{\\vec{A}} =${val.u}  
-             \\end{aligned}`,
+             \\end{align*}`,
 
-            `\\begin{aligned} \\vec{A} \\amp= ${val.A} \\amp \\vec{B} \\amp=${val.B}\\\\
+            `\\begin{align*} \\vec{A} \\amp= ${val.A} \\amp \\vec{B} \\amp=${val.B}\\\\
              \\hat{\\vec{B}} \\amp = \\frac{\\vec{B}}{|\\vec{B}|} = ${val.Bhat} \\amp
              \\vec{v}  \\amp = \\proj_{\\vec{B}}\\vec{A} = (\\hat{\\vec{B}} \\cdot \\vec{A}) \\hat{\\vec{B}} =${val.v}  
-             \\end{aligned}`
+             \\end{align*}`
         ];
         
        if (ggb.getValue('show') == 1) {
