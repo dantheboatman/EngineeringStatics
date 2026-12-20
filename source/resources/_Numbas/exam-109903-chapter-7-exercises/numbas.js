@@ -3370,7 +3370,7 @@ Numbas.queueScript('change-strings', ['localisation'], function() {
     'exam.enter your name': 'Email:',
     'control.end exam': 'Done',
     'part.correct answer': '',
-    'control.regen': 'Try again' ,
+    'control.regen': 'Try again'
   });
 });;
 /*
@@ -4296,6 +4296,10 @@ class NumbasExamElement extends HTMLElement {
                 }
             }
         };
+
+        vm.show_theme_links = Knockout.pureComputed(() => {
+            return vm.exam()?.exam.settings.showThemeLinks || false;
+        });
 
 
         vm.css = Knockout.pureComputed(function() {
@@ -6599,7 +6603,7 @@ Exam.prototype = /** @lends Numbas.Exam.prototype */ {
         var navigation = tryGet(data, 'navigation');
         let onleave;
         if(navigation) {
-            tryLoad(navigation, ['allowRegen', 'allowSteps', 'showFrontPage', 'showResultsPage', 'preventLeave', 'typeendtoleave', 'startPassword', 'allowAttemptDownload', 'downloadEncryptionKey', 'autoSubmit', 'navigateMode'], settings);
+            tryLoad(navigation, ['allowRegen', 'allowSteps', 'showFrontPage', 'showResultsPage', 'preventLeave', 'typeendtoleave', 'startPassword', 'allowAttemptDownload', 'downloadEncryptionKey', 'autoSubmit', 'navigateMode', 'showThemeLinks'], settings);
             tryLoad(navigation, ['reverse', 'browse'], settings, ['navigateReverse', 'navigateBrowse']);
             onleave = tryGet(navigation, 'onleave');
         }
@@ -6788,6 +6792,7 @@ Exam.prototype = /** @lends Numbas.Exam.prototype */ {
      * @property {string} revealExpectedAnswers - When should expected answers be shown?
      * @property {boolean} resultsprintquestions - Show questions in printed results?
      * @property {boolean} resultsprintadvice - Show advice in printed results?
+     * property {boolean} showThemeLinks - Show links in the user interface, outside exam content?
      * @memberof Numbas.Exam
      * @instance
      */
@@ -6827,7 +6832,8 @@ Exam.prototype = /** @lends Numbas.Exam.prototype */ {
         resultsprintquestions: true,
         resultsprintadvice: true,
         diagnosticScript: 'diagnosys',
-        customDiagnosticScript: ''
+        customDiagnosticScript: '',
+        showThemeLinks: true
     },
     /** Definition of the exam
      *
@@ -8570,7 +8576,8 @@ builtin_function_set({name: 'trigonometry', description: 'Trigonometric function
             return new TList(o);
         }
     });
-    set.add_function('is_zero', [TVector], TBool, vectormath.is_zero);
+    set.add_function('iszero', [TVector], TBool, vectormath.is_zero);
+    set.add_function('iszero', [TMatrix], TBool, matrixmath.is_zero);
     set.add_function('id', [TNum], TMatrix, matrixmath.id);
     set.add_function('sum_cells', [TMatrix], TNum, matrixmath.sum_cells);
     set.add_function('numrows', [TMatrix], TNum, function(m) {
@@ -10120,8 +10127,14 @@ builtin_function_set({name: 'precision', description: 'Testing precision'}, (set
     set.add_function('isnan', [TDecimal], TBool, function(a) {
         return a.isNaN();
     })
+    set.add_function('iszero', [TNum], TBool, function(a) {
+        return a == 0;
+    })
     set.add_function('iszero', [TDecimal], TBool, function(a) {
         return a.isZero();
+    })
+    set.add_function('iszero', [TRational], TBool, function(a) {
+        return a.is_zero();
     })
     set.add_function('isnan', [TNum], TBool, function(n) {
         if(n.complex) {
@@ -19957,7 +19970,8 @@ class Parser {
         'sgn':'sign',
         'len': 'abs',
         'length': 'abs',
-        'dec': 'decimal'
+        'dec': 'decimal',
+        'is_zero': 'iszero',
     };
 
     /**
@@ -29536,6 +29550,15 @@ var vectormath = Numbas.vectormath = {
  * @namespace Numbas.matrixmath
  */
 var matrixmath = Numbas.matrixmath = {
+    /** Is every entry in this matrix zero?
+     *
+     * @param {matrix} m
+     * @returns {boolean}
+     */
+    is_zero: function(m) {
+        return m.every((r) => r.every(c => c == 0));
+    },
+
     /** Negate a matrix - negate each of its elements .
      *
      * @param {matrix} m
@@ -31842,6 +31865,7 @@ Numbas.queueScript('part-display', ['display-util', 'display-base', 'util', 'jme
          */
         end: function() {
             this.restoreAnswer(this.part.studentAnswer);
+            this.part.setDirty(false);
         }
     };
 });
@@ -34664,12 +34688,15 @@ Numbas.queueScript('display/parts/gapfill',['display-base','part-display','util'
         {
         },
         init: function() {
-            for(var i=0;i<this.part.gaps.length; i++)
+            for(var i=0;i<this.part.gaps.length; i++) {
                 this.part.gaps[i].display.init();
+            }
         },
         end: function() {
-            for(var i=0;i<this.part.gaps.length; i++)
+            for(var i=0;i<this.part.gaps.length; i++) {
                 this.part.gaps[i].display.end();
+            }
+            this.part.setDirty(false);
         }
     };
     display.GapFillPartDisplay = extend(display.PartDisplay,display.GapFillPartDisplay,true);
@@ -37620,6 +37647,9 @@ Numbas.queueScript('question-display', ['display-util', 'display-base', 'jme-var
             this.locked(true);
             q.allParts().forEach(function(part) {
                 part.display.end();
+            });
+            q.allParts().forEach(function(part) {
+                part.setDirty(false);
             });
             Numbas.display.typeset(this.html);
         }

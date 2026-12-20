@@ -33,7 +33,7 @@ Copyright 2011-16 Newcastle University
         }
     }
 </style>
-<link rel="stylesheet" type="text/css" href="numbas.css?build_time=1795976456.082987" />
+<link rel="stylesheet" type="text/css" href="numbas.css?build_time=1797786882.293981" />
     <!-- mathjax stuff -->
 <script>
 /** A fake style element that uses a constructed CSSStyleSheet object
@@ -88,7 +88,7 @@ MathJax = {
         allowTexHTML: true
     },
     loader: {
-        load: ['[numbas]/numbas-mathjax.js?build_time=1795976456.082987', '[tex]/texhtml'],
+        load: ['[numbas]/numbas-mathjax.js?build_time=1797786882.293981', '[tex]/texhtml'],
         paths: {numbas: './scripts/standalone_scripts'},
         versionWarnings: false
     },
@@ -163,7 +163,7 @@ MathJax = {
 <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-svg.js"></script>
 
 <!-- numbas stuff -->
-<script type="text/javascript" src="numbas.js?build_time=1795976456.082987" charset="utf-8"></script>
+<script type="text/javascript" src="numbas.js?build_time=1797786882.293981" charset="utf-8"></script>
 
 <script>
     Numbas.queueScript('go',['start-exam'], function() {
@@ -189,7 +189,7 @@ MathJax = {
     <body>
         <template id="numbas-exam-template">
     
-    <style id="numbas-style">@import 'numbas.css?build_time=1795976456.082987';</style>
+    <style id="numbas-style">@import 'numbas.css?build_time=1797786882.293981';</style>
     
     <exam-container class="numbas-container" data-bind="with: exam, css: css, attr: attr">
         <div id="loading">
@@ -351,8 +351,10 @@ MathJax = {
         
 
         
+        <!-- ko if: $root.show_theme_links -->
         <hr/>
         <p class="help-block"><a href="https://docs.numbas.org.uk/en/latest/accessibility/exam.html" target="_blank" data-localise="accessibility statement"></a></p>
+        <!-- /ko -->
         
 
         <footer>
@@ -811,28 +813,23 @@ MathJax = {
     </div>
 
     
-    <footer class="copyright-footer">
-    Created using <a target="_blank" href="https://www.numbas.org.uk">Numbas</a> v11.0, developed by <a target="_blank" href="https://www.newcastle.ac.uk">Newcastle University</a>.
-</footer>
+    <!--weh no footer -->
     
 </div>
 
                 <div id="questionContainer" class="print-visible" data-bind="visible: currentQuestion, css: {review: mode()=='review'}">
-  <div class="contentArea ">
-    <div id="diagnostic-feedback" class="diagnostic-feedback" data-bind="visible: diagnostic_feedback, latex: diagnostic_feedback"></div>
-    
-    <div id="questionDisplay" data-bind="foreach: questions">
-      <div class="question-wrapper print-visible" data-bind="promise: html_promise, visible: isCurrentQuestion">
-      </div>
+    <div class="contentArea ">
+        <div id="diagnostic-feedback" class="diagnostic-feedback" data-bind="visible: diagnostic_feedback, latex: diagnostic_feedback"></div>
+
+        <div id="questionDisplay" data-bind="foreach: questions">
+            <div class="question-wrapper print-visible" data-bind="promise: html_promise, visible: isCurrentQuestion">
+            </div>
+        </div>
+
+        <!--weh no footer -->
     </div>
-    
-    <!-- <footer class="copyright-footer">
-    Created using <a target="_blank" href="https://www.numbas.org.uk">Numbas</a> v11.0, developed by <a target="_blank" href="https://www.newcastle.ac.uk">Newcastle University</a>.
-</footer> weh remove footer --> 
-  </div>
-  
+
 </div>
-  
             </main>
         </div>
     </exam-container>
@@ -893,6 +890,8 @@ MathJax = {
         </form>
 
         <!-- bottom nav bar - prv/nxt, plus submit/advice/reveal buttons -->
+<!-- WEH add link to Numbas Homepage, and to Settings modal (for standalone questions) -->
+
 <nav class="question-nav navbar" data-bind="jmescope: question.scope,attr: {'aria-label': R('question.nav.label')}">
     <a target="_blank" href="https://www.numbas.org.uk"><img  src="resources/numbas-icon.png" alt="Numbas Icon" /></a>
     <p class="marks" data-bind="visible: !showScoreBreakdown()">
@@ -940,7 +939,9 @@ MathJax = {
     <button type="button" class="btn nextQuestionBtn" data-bind="visible: $root.exam().mode()=='normal' &amp;&amp; $root.exam().exam.settings.navigateMode=='diagnostic', click: $parent.advance, attr: {disabled: !$parent.canAdvance()}" data-localise="control.move to next question"></button>
     <button class="btn regenBtn" data-bind="visible: $root.exam().mode()=='normal' &amp;&amp; $root.exam().exam.settings.allowRegen, click: () => Numbas.controls.regenQuestion($root.exam().exam)" data-localise="control.regen"></button>
     <button class="btn revealBtn" data-bind="visible: question.parts.length &amp;&amp; canReveal(), click: () => Numbas.controls.revealAnswer($root.exam().exam)" data-localise="control.reveal"></button>
-  <img src="resources/settings-gear.png" alt="gear icon" width="24px" height="24px" data-bind="click: $root.showStyleModal" aria-label="Display options" />
+  
+    <img src="resources/settings-gear.png" alt="gear icon" width="24px" height="24px" data-bind="click: $root.showStyleModal" aria-label="Display options" />
+
 </nav>
 
     
