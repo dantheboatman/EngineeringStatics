@@ -1892,6 +1892,9 @@ Copyright 2011-25 Newcastle University
         }
 
         & .parts .part {
+            &.inline {
+                display: inline;
+            }
             &:not(.step) > .partheader {
                 margin-left: calc(-1 * var(--half-space));
             }
@@ -2043,9 +2046,11 @@ Copyright 2011-25 Newcastle University
                 display: inline-flex;
                 flex-wrap: wrap;
 
-                & .columns {
-                    display: grid;
+                &.columns {
+                    display: inline-grid;
                     grid-gap: var(--double-text-pad) var(--spacing);
+
+                    grid-template-columns: repeat(var(--columns), auto);
                 }
 
                 &.dropdownlist.print-only {
@@ -2136,6 +2141,7 @@ Copyright 2011-25 Newcastle University
 
                 & .choice-heading {
                     border-right: thin solid var(--medium-line-color);
+                    font-weight: bold;
                 }
 
                 & :is(th,td):not(:first-child, .answer-heading) {
@@ -2923,55 +2929,37 @@ Copyright 2011-25 Newcastle University
 
 /* Use this file to add CSS rules affecting the appearance of your theme. */
 
-/* If you're extending the default theme, these CSS properties control many of the colours.
- */
-:root {
-    --main-colour: #CBE6F7; /* This colour is used as the background of the sidebar, among other places. */
-    --main-darker: #AAAAAA /* A darker shade of the main colour, used for borders. */
+@layer theme {
+    .numbas-container, #style-modal {
+        /* These colours are used as the background of the sidebar, among other places, in light mode and dark mode respectively. */
+        --light-main-color: #a2d1f0; 
+        --dark-main-color: #1b4764;
 
-    /* The student can change the following colours. */
-    --background-colour: white; /* The colour of the page background. */
-    --text-colour: black; /* The colour of most text. */
-}
+        /* More colours are defined in `files/resources/color-mix.css`. */
 
-/* remove unnecesary question name */
-.question > * > header > .question-header { display: none;}
 
-/* remove partial border around geogebra diagrams */
-.GeoGebraFrame {border-width: 0px !important; background-color: var(--background-color) !important;}
+        /* This determines the default main font */
+        --main-font: sans-serif;
+        /* To add more font options, add to Numbas.display.font_options -- see `files/scripts/display-base.js`. */
 
-/* permit slightly longer paragraphs */
-.numbas-container, .force-default-style {
-  --readable-width: 80ch; 
-}
+        /* More variables are defined in `files/resources/_variables.css`. */
+      
+      /* WEH Theme Changes below*/      
+      
+			.question-header { display: none;} /* remove unnecesary question name */
+            .question {margin-top: 1em;} /* need margin because name was removed. */
+      		.logo {width: 50%; margin: auto;}  /* shrink and center sidebar logo */
+      		.content-area  { --readable-width: 100ch;}  /* make wider */
+			.GeoGebraFrame {border-width: 0px !important; background-color: var(--background-color) !important;}  /* remove partial border around ggb diagrams */
+            #questionDisplay .question .question-nav { align-items: center; justify-content: space-between;}  /* space out question nav bar at the bottom nicely */
 
-/* make headers a bit smaller */
-    h1 {
-        font-size: calc(2 * var(--scaled-text-size));  /* weh */
+      
+      /* WEH make headings smaller */
+          	h1 {font-size: calc(1.4 * var(--base-text-size));}
+		    h2 {font-size: calc(1.3 * var(--base-text-size));}
+      		h3 {font-size: calc(1.2 * var(--base-text-size));}
+			h4 {font-size: calc(1.1 * var(--base-text-size));}
+      		h5 {font-size: calc(1 * var(--base-text-size));}
+  			h6 {font-size: calc(0.9 * var(--base-text-size));}
     }
-
-    h2 {
-        font-size: calc(1.3 * var(--scaled-text-size));  /* weh */
-    }
-
-    h3 {
-        font-size: calc(1.2 * var(--scaled-text-size));  /* weh */
-    }
-
-    h4 {
-        font-size: calc(1.1 * var(--scaled-text-size));  /* weh */
-    }
-
-    h5 {
-        font-size: calc(1 * var(--scaled-text-size)); /* weh */
-    }
-
-    h6 {
-        font-size: calc(0.9 * var(--scaled-text-size)); /* weh */
-    }
-
-/* space out question nav bar at the bottom nicely */
-nav.question-nav{
- 			align-items: center;
-            justify-content: space-between; /* weh */
 }

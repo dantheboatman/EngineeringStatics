@@ -1010,6 +1010,9 @@ SOFTWARE.
     "<kilogram-force>"  : [["kgf","kilogram-force", "kilopond", "kp"], n(9.80665), "force", ["<kilogram>","<meter>"], ["<second>","<second>"]],
     "<gram-force>"  : [["gf","gram-force"], n(9.80665E-3), "force", ["<kilogram>","<meter>"], ["<second>","<second>"]],
 
+    /* torque */
+    "<torque>": [["Nm", "Newton-meter", "Newton-metre", "newton-meter", "newton-metre"], n(1.0), "torque", ["<kilogram>", "<meter>", "<meter>"], ["<second>", "<second>"]],
+
     /* frequency */
     "<hertz>" : [["Hz","hertz","Hertz"], n(1.0), "frequency", ["<1>"], ["<second>"]],
 
